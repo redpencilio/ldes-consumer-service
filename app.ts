@@ -15,8 +15,6 @@ import {
   RUN_ONCE,
   NODE_ENV,
   logConfig,
-  LDES_VERSION_OF_PATH,
-  LDES_TIMESTAMP_PATH,
   ORDERING_STRATEGY,
   EMIT_LAST_VERSION_ONLY,
 } from "./cfg.ts";
@@ -125,25 +123,16 @@ async function main() {
           timestampPath,
         })}`,
       );
-    } else if (
-      LDES_VERSION_OF_PATH !== undefined &&
-      LDES_TIMESTAMP_PATH !== undefined
-    ) {
-      logger.info(
-        `LDES feed info contained no versionOfPath & timestampPath, using provided values: ${JSON.stringify(
-          { LDES_VERSION_OF_PATH, LDES_TIMESTAMP_PATH },
-        )}`,
-      );
     } else {
       throw new Error(
-        "LDES feed info contained no versionOfPath & timestampPath and no LDES_VERSION_OF_PATH & LDES_TIMESTAMP_PATH were provided to service, exiting.",
+        "LDES feed info contained no versionOfPath & timestampPath, exiting...",
       );
     }
 
     await ldesStream.pipeTo(
       memberProcessor(
-        versionOfPath ?? namedNode(LDES_VERSION_OF_PATH as string),
-        timestampPath ?? namedNode(LDES_TIMESTAMP_PATH as string),
+        versionOfPath,
+        timestampPath,
       ),
     );
 
