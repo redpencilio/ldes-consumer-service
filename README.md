@@ -67,8 +67,6 @@ The service can be configured with the following environment variables:
 | Environment variable | Default | Description |
 |----------------------|---------|-------------|
 | `RUNONCE` | `false` | Set to true to run the consumer only once (e.g. when running the service as a Kubernetes CronJob). Replaced with `RUN_ONCE` environment variable. |
-| `LDES_VERSION_OF_PATH` | `undefined` (will use LDES feed metadata)  | The predicate to be used to find the link to the non version object. The underlying ldes-client does not support this option well and relies on the LDES feed metadata. |
-| `LDES_TIMESTAMP_PATH` | `undefined` (will use LDES feed metadata) | The predicate to be used to find the timestamp of an object. The underlying ldes-client does not support this option well and relies on the LDES feed metadata. |
 
 
 > [!CAUTION]
