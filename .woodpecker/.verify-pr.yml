@@ -1,16 +1,16 @@
 steps:
   install:
-    image: node:20-slim
+    image: node:26-slim
     commands:
       - npm config set ignore-scripts true
       - npm ci
   lint:
-    image: node:20-slim
+    image: node:26-slim
     depends_on: [install]
     commands:
       - npm run lint
   types:
-    image: node:20-slim
+    image: node:26-slim
     depends_on: [install]
     commands:
       - npm run typecheck
