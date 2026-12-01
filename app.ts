@@ -19,7 +19,8 @@ import {
   EMIT_LAST_VERSION_ONLY,
 } from "./cfg.ts";
 import { waitForDatabase } from "./lib/database-helpers.ts";
-import { memberProcessor } from "./lib/member-processor.ts";
+import { enrichMember } from "./lib/member-enricher.ts";
+import { processMember } from "./config/process-member.ts";
 import { customFetch } from "./lib/fetch/custom-fetch.ts";
 import { getLoggerFor } from "./lib/logger.ts";
 import { beforeExit } from "mu";
@@ -126,19 +127,21 @@ async function main() {
       );
     }
 
-    await ldesStream.pipeTo(
-      memberProcessor(
-        versionOfPath,
-        timestampPath,
-      ),
-    );
+    for await (const member of ldesStream) {
+      await processMember(
+        enrichMember(member, versionOfPath, timestampPath),
+        { versionOfPath, timestampPath },
+      );
+    }
 
     logger.info("Finished processing stream");
-    await ldesStream.cancel();
   } catch (e) {
     logger.error("Processing stream failed");
     logger.error(e);
-    await ldesStream.cancel();
+    await ldesStream.cancel().catch((cancelError) => {
+      logger.error("Failed to cancel the LDES stream");
+      logger.error(cancelError);
+    });
     process.exit(1);
   }
 }
