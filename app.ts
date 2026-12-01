@@ -22,11 +22,8 @@ import { waitForDatabase } from "./lib/database-helpers.ts";
 import { memberProcessor } from "./lib/member-processor.ts";
 import { customFetch } from "./lib/fetch/custom-fetch.ts";
 import { getLoggerFor } from "./lib/logger.ts";
-import { DataFactory } from "n3";
-
 import { beforeExit } from "mu";
 
-const { namedNode } = DataFactory;
 let ldesClient: Client | undefined;
 
 logConfig();
