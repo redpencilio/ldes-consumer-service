@@ -1,5 +1,9 @@
+import { getLoggerFor } from "./logger.ts";
 import { query } from "./sparql-queries.ts";
 import { sleep } from './utils/general.ts';
+
+
+const logger = getLoggerFor("database-helpers");
 
 const PING_DB_INTERVAL_MILLIS = 2000;
 
@@ -8,7 +12,8 @@ const isDatabaseUp = async function() {
   try {
     await sendDummyQuery();
     isUp = true;
-  } catch (_e) {
+  } catch (e) {
+    logger.error(e);
     console.log("Waiting for database... ");
   }
   return isUp;
