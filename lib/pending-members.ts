@@ -8,8 +8,7 @@ import { WAL } from "./namespaces.ts";
 import { getLoggerFor } from "./logger.ts";
 import type { Member, MemberInfo } from "./types.ts";
 
-const { blankNode, defaultGraph, literal, namedNode, quad, variable } =
-  DataFactory;
+const { literal, namedNode, quad } = DataFactory;
 
 const logger = getLoggerFor("pending-members");
 
@@ -21,13 +20,6 @@ export type PendingMemberProcessor = (
   info: MemberInfo,
 ) => Promise<unknown>;
 
-type SerializedTerm = {
-  termType: RDF.Term["termType"];
-  value: string;
-  datatype?: string;
-  language?: string;
-};
-
 type SerializedOrderValue =
   | { type: "string"; value: string }
   | { type: "number"; value: number }
@@ -35,19 +27,19 @@ type SerializedOrderValue =
   | { type: "numeric"; value: string };
 
 type SerializedMemberMetadata = {
-  id: SerializedTerm;
+  id: string;
   isVersionOf?: string;
   timestamp?: SerializedOrderValue;
   order?: SerializedOrderValue;
   sequence?: SerializedOrderValue;
-  type?: SerializedTerm;
+  type?: string;
   created?: string;
   transactionFinalized?: boolean;
 };
 
 type SerializedInfo = {
-  versionOfPath?: SerializedTerm;
-  timestampPath?: SerializedTerm;
+  versionOfPath?: string;
+  timestampPath?: string;
 };
 
 export class PendingMemberStore {
@@ -240,12 +232,12 @@ function createMetadataQuads(member: Member, info: MemberInfo): RDF.Quad[] {
 
 function serializeMemberMetadata(member: Member): SerializedMemberMetadata {
   return {
-    id: serializeTerm(member.id),
+    id: member.id.value,
     isVersionOf: member.isVersionOf,
     timestamp: serializeOrderValue(member.timestamp),
     order: serializeOrderValue(member.order),
     sequence: serializeOrderValue(member.sequence),
-    type: member.type ? serializeTerm(member.type) : undefined,
+    type: member.type?.value,
     created: member.created?.toISOString(),
     transactionFinalized: member.transactionFinalized,
   };
@@ -253,33 +245,9 @@ function serializeMemberMetadata(member: Member): SerializedMemberMetadata {
 
 function serializeInfo(info: MemberInfo): SerializedInfo {
   return {
-    versionOfPath: info.versionOfPath
-      ? serializeTerm(info.versionOfPath)
-      : undefined,
-    timestampPath: info.timestampPath
-      ? serializeTerm(info.timestampPath)
-      : undefined,
+    versionOfPath: info.versionOfPath?.value,
+    timestampPath: info.timestampPath?.value,
   };
-}
-
-function serializeTerm(term: RDF.Term): SerializedTerm {
-  if (term.termType === "Quad") {
-    throw new Error(
-      "RDF-star terms are not supported in pending member metadata",
-    );
-  }
-
-  const serialized: SerializedTerm = {
-    termType: term.termType,
-    value: term.value,
-  };
-
-  if (term.termType === "Literal") {
-    serialized.datatype = term.datatype.value;
-    serialized.language = term.language || undefined;
-  }
-
-  return serialized;
 }
 
 function serializeOrderValue(
@@ -370,13 +338,13 @@ function deserializeMemberMetadata(
   quads: RDF.Quad[],
 ): Member {
   return {
-    id: deserializeTerm(metadata.id),
+    id: namedNode(metadata.id),
     quads,
     isVersionOf: metadata.isVersionOf,
     timestamp: deserializeOrderValue(metadata.timestamp),
     order: deserializeOrderValue(metadata.order),
     sequence: deserializeOrderValue(metadata.sequence),
-    type: metadata.type ? deserializeTerm(metadata.type) : undefined,
+    type: metadata.type ? namedNode(metadata.type) : undefined,
     created: metadata.created ? new Date(metadata.created) : undefined,
     transactionFinalized: metadata.transactionFinalized,
   };
@@ -385,33 +353,12 @@ function deserializeMemberMetadata(
 function deserializeInfo(info: SerializedInfo): MemberInfo {
   return {
     versionOfPath: info.versionOfPath
-      ? deserializeTerm(info.versionOfPath)
+      ? namedNode(info.versionOfPath)
       : undefined,
     timestampPath: info.timestampPath
-      ? deserializeTerm(info.timestampPath)
+      ? namedNode(info.timestampPath)
       : undefined,
   };
-}
-
-function deserializeTerm(term: SerializedTerm): RDF.Term {
-  switch (term.termType) {
-    case "NamedNode":
-      return namedNode(term.value);
-    case "BlankNode":
-      return blankNode(term.value);
-    case "Literal":
-      if (term.language) return literal(term.value, term.language);
-      if (term.datatype) return literal(term.value, namedNode(term.datatype));
-      return literal(term.value);
-    case "Variable":
-      return variable(term.value);
-    case "DefaultGraph":
-      return defaultGraph();
-    case "Quad":
-      throw new Error(
-        "RDF-star terms are not supported in pending member metadata",
-      );
-  }
 }
 
 function deserializeOrderValue(
