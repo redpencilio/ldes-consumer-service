@@ -1,5 +1,4 @@
 import { DataFactory } from "n3";
-import { convertBlankNodes } from "../lib/utils/rdf.ts";
 // eslint-disable-next-line n/no-missing-import
 import { Quad } from "@rdfjs/types";
 import { INGEST_MODE, REPLACE_VERSIONS } from "../cfg.ts";
@@ -20,7 +19,6 @@ export async function processMember(
     );
   }
 
-  member.quads = convertBlankNodes(member.quads);
   const quadsToAdd: Quad[] = member.quads;
   const quadsToRemove: Quad[] = [];
   if (REPLACE_VERSIONS) {
