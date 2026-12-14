@@ -85,8 +85,11 @@ The service can be configured with the following environment variables:
 Before a member is inserted into the triplestore, the service writes it to a
 pending file under `/data/<ldes-host>-pending/`, where `<ldes-host>` is the
 host of `LDES_ENDPOINT_VIEW`. The file contains the member's quads in N-Quads
-format plus a small metadata block. Files are named with a timestamp prefix,
-followed by a sequence number, a hash of the member id, and a random UUID.
+format plus a small metadata block: a few triples in a reserved named graph
+(`http://services.semantic.works/ldes-consumer-service/pending#metadata`)
+describing the member and the feed paths. Files are named with a timestamp
+prefix, followed by a sequence number, a hash of the member id, and a random
+UUID.
 
 On startup, the service first replays all pending files in filename order and
 only then starts consuming the LDES stream. A pending file is removed after the

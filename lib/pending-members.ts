@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "crypto";
 import type * as RDF from "@rdfjs/types";
 import { DataFactory, Parser, Writer } from "n3";
 
-import { WAL } from "./namespaces.ts";
+import { WAL, XSD } from "./namespaces.ts";
 import { getLoggerFor } from "./logger.ts";
 import type { Member, MemberInfo } from "./types.ts";
 
@@ -15,32 +15,35 @@ const logger = getLoggerFor("pending-members");
 const METADATA_GRAPH = WAL("metadata");
 const METADATA_SUBJECT = WAL("entry");
 
+const METADATA_PREDICATES = {
+  id: WAL("id"),
+  type: WAL("type"),
+  isVersionOf: WAL("isVersionOf"),
+  timestamp: WAL("timestamp"),
+  order: WAL("order"),
+  sequence: WAL("sequence"),
+  created: WAL("created"),
+  transactionFinalized: WAL("transactionFinalized"),
+  versionOfPath: WAL("versionOfPath"),
+  timestampPath: WAL("timestampPath"),
+} as const;
+
+const DATATYPES = {
+  boolean: XSD("boolean"),
+  dateTime: XSD("dateTime"),
+  double: XSD("double"),
+  integer: XSD("integer"),
+  // Not an XSD datatype: marks an order value that ldes-client represents as
+  // `{ type: "numeric", value }` rather than a JS number.
+  numericOrderValue: WAL("numericOrderValue"),
+} as const;
+
 export type PendingMemberProcessor = (
   member: Member,
   info: MemberInfo,
 ) => Promise<unknown>;
 
-type SerializedOrderValue =
-  | { type: "string"; value: string }
-  | { type: "number"; value: number }
-  | { type: "date"; value: string }
-  | { type: "numeric"; value: string };
-
-type SerializedMemberMetadata = {
-  id: string;
-  isVersionOf?: string;
-  timestamp?: SerializedOrderValue;
-  order?: SerializedOrderValue;
-  sequence?: SerializedOrderValue;
-  type?: string;
-  created?: string;
-  transactionFinalized?: boolean;
-};
-
-type SerializedInfo = {
-  versionOfPath?: string;
-  timestampPath?: string;
-};
+type MetadataReader = (predicate: RDF.NamedNode) => RDF.Term | undefined;
 
 export class PendingMemberStore {
   readonly dir: string;
@@ -213,70 +216,100 @@ async function cleanTempFiles(dir: string): Promise<void> {
 }
 
 function serializePendingMember(member: Member, info: MemberInfo): string {
-  const quads: RDF.Quad[] = [
-    ...member.quads,
-    ...createMetadataQuads(member, info),
+  const writer = new Writer({ format: "N-Quads" });
+  const sections = [
+    writer.quadsToString(member.quads),
+    writer.quadsToString(createMetadataQuads(member, info)),
   ];
 
-  return new Writer({ format: "N-Quads" }).quadsToString(quads);
+  // Separate the member quads from the metadata block with a blank line.
+  return sections.filter((section) => section.length > 0).join("\n");
 }
 
 function createMetadataQuads(member: Member, info: MemberInfo): RDF.Quad[] {
-  return [
-    quad(
-      METADATA_SUBJECT,
-      WAL("memberMetadata"),
-      literal(JSON.stringify(serializeMemberMetadata(member))),
-      METADATA_GRAPH,
-    ),
-    quad(
-      METADATA_SUBJECT,
-      WAL("info"),
-      literal(JSON.stringify(serializeInfo(info))),
-      METADATA_GRAPH,
-    ),
-  ];
+  const quads: RDF.Quad[] = [];
+
+  const add = (
+    predicate: RDF.NamedNode,
+    object: RDF.Quad_Object | undefined,
+  ): void => {
+    if (object === undefined) return;
+
+    quads.push(quad(METADATA_SUBJECT, predicate, object, METADATA_GRAPH));
+  };
+
+  add(METADATA_PREDICATES.id, namedNodeOrUndefined(member.id));
+  add(METADATA_PREDICATES.type, namedNodeOrUndefined(member.type));
+  add(
+    METADATA_PREDICATES.isVersionOf,
+    member.isVersionOf === undefined
+      ? undefined
+      : namedNode(member.isVersionOf),
+  );
+  add(METADATA_PREDICATES.timestamp, serializeOrderValue(member.timestamp));
+  add(METADATA_PREDICATES.order, serializeOrderValue(member.order));
+  add(METADATA_PREDICATES.sequence, serializeOrderValue(member.sequence));
+  add(METADATA_PREDICATES.created, serializeDate(member.created));
+  add(
+    METADATA_PREDICATES.transactionFinalized,
+    serializeBoolean(member.transactionFinalized),
+  );
+  add(
+    METADATA_PREDICATES.versionOfPath,
+    namedNodeOrUndefined(info.versionOfPath),
+  );
+  add(
+    METADATA_PREDICATES.timestampPath,
+    namedNodeOrUndefined(info.timestampPath),
+  );
+
+  return quads;
 }
 
-function serializeMemberMetadata(member: Member): SerializedMemberMetadata {
-  return {
-    id: member.id.value,
-    isVersionOf: member.isVersionOf,
-    timestamp: serializeOrderValue(member.timestamp),
-    order: serializeOrderValue(member.order),
-    sequence: serializeOrderValue(member.sequence),
-    type: member.type?.value,
-    created: member.created?.toISOString(),
-    transactionFinalized: member.transactionFinalized,
-  };
+// Metadata stores IRIs, matching how ldes-client serializes its own members.
+// A blank-node member id or rdf:type is therefore coerced by lexical value.
+function namedNodeOrUndefined(
+  term: RDF.Term | undefined,
+): RDF.NamedNode | undefined {
+  return term === undefined ? undefined : namedNode(term.value);
 }
 
-function serializeInfo(info: MemberInfo): SerializedInfo {
-  return {
-    versionOfPath: info.versionOfPath?.value,
-    timestampPath: info.timestampPath?.value,
-  };
+function serializeDate(value: Date | undefined): RDF.Quad_Object | undefined {
+  return value === undefined
+    ? undefined
+    : literal(value.toISOString(), DATATYPES.dateTime);
+}
+
+function serializeBoolean(
+  value: boolean | undefined,
+): RDF.Quad_Object | undefined {
+  return value === undefined
+    ? undefined
+    : literal(String(value), DATATYPES.boolean);
 }
 
 function serializeOrderValue(
   value: Member["order"],
-): SerializedOrderValue | undefined {
+): RDF.Quad_Object | undefined {
   if (value === undefined || value === null) return undefined;
 
   if (value instanceof Date) {
-    return { type: "date", value: value.toISOString() };
+    return serializeDate(value);
   }
   if (typeof value === "number") {
-    return { type: "number", value };
+    return literal(
+      String(value),
+      Number.isInteger(value) ? DATATYPES.integer : DATATYPES.double,
+    );
   }
   if (typeof value === "string") {
-    return { type: "string", value };
+    return literal(value);
   }
   if (typeof value === "object" && value.type === "numeric") {
-    return { type: "numeric", value: value.value };
+    return literal(value.value, DATATYPES.numericOrderValue);
   }
 
-  return { type: "string", value: String(value) };
+  return literal(String(value));
 }
 
 async function listPendingMembers(dir: string): Promise<string[]> {
@@ -295,94 +328,151 @@ async function readPendingMember(filePath: string): Promise<{
   try {
     const content = await fs.readFile(filePath, "utf8");
     const quads = new Parser({ format: "N-Quads" }).parse(content);
-    const { memberMetadata, info } = parseMetadata(quads);
+    const readMetadata = createMetadataReader(quads);
     const memberQuads = quads.filter(
       (entry) => !entry.graph.equals(METADATA_GRAPH),
     );
 
     return {
-      member: deserializeMemberMetadata(memberMetadata, memberQuads),
-      info: deserializeInfo(info),
+      member: deserializeMember(memberQuads, readMetadata),
+      info: deserializeInfo(readMetadata),
     };
   } catch (e) {
     throw new Error(`Failed to read pending member file ${filePath}: ${e}`);
   }
 }
 
-function parseMetadata(quads: RDF.Quad[]): {
-  memberMetadata: SerializedMemberMetadata;
-  info: SerializedInfo;
-} {
+function createMetadataReader(quads: RDF.Quad[]): MetadataReader {
   const metadataQuads = quads.filter((entry) =>
     entry.graph.equals(METADATA_GRAPH),
   );
-  const findMetadata = (predicate: RDF.NamedNode) =>
+
+  return (predicate) =>
     metadataQuads.find(
       (entry) =>
         entry.subject.equals(METADATA_SUBJECT) &&
         entry.predicate.equals(predicate),
-    );
-
-  const memberMetadataQuad = findMetadata(WAL("memberMetadata"));
-  if (!memberMetadataQuad) {
-    throw new Error("Pending member file is missing its member metadata");
-  }
-
-  const infoQuad = findMetadata(WAL("info"));
-  if (!infoQuad) {
-    throw new Error("Pending member file is missing its feed info");
-  }
-
-  return {
-    memberMetadata: JSON.parse(
-      memberMetadataQuad.object.value,
-    ) as SerializedMemberMetadata,
-    info: JSON.parse(infoQuad.object.value) as SerializedInfo,
-  };
+    )?.object;
 }
 
-function deserializeMemberMetadata(
-  metadata: SerializedMemberMetadata,
+function deserializeMember(
   quads: RDF.Quad[],
+  readMetadata: MetadataReader,
 ): Member {
+  const id = readNamedNode(readMetadata(METADATA_PREDICATES.id), "id");
+  if (id === undefined) {
+    throw new Error("Pending member file is missing its member id");
+  }
+
   return {
-    id: namedNode(metadata.id),
+    id,
     quads,
-    isVersionOf: metadata.isVersionOf,
-    timestamp: deserializeOrderValue(metadata.timestamp),
-    order: deserializeOrderValue(metadata.order),
-    sequence: deserializeOrderValue(metadata.sequence),
-    type: metadata.type ? namedNode(metadata.type) : undefined,
-    created: metadata.created ? new Date(metadata.created) : undefined,
-    transactionFinalized: metadata.transactionFinalized,
+    isVersionOf: readNamedNode(
+      readMetadata(METADATA_PREDICATES.isVersionOf),
+      "isVersionOf",
+    )?.value,
+    timestamp: deserializeOrderValue(
+      readMetadata(METADATA_PREDICATES.timestamp),
+      "timestamp",
+    ),
+    order: deserializeOrderValue(
+      readMetadata(METADATA_PREDICATES.order),
+      "order",
+    ),
+    sequence: deserializeOrderValue(
+      readMetadata(METADATA_PREDICATES.sequence),
+      "sequence",
+    ),
+    type: readNamedNode(readMetadata(METADATA_PREDICATES.type), "type"),
+    created: readDate(readMetadata(METADATA_PREDICATES.created), "created"),
+    transactionFinalized: readBoolean(
+      readMetadata(METADATA_PREDICATES.transactionFinalized),
+      "transactionFinalized",
+    ),
   };
 }
 
-function deserializeInfo(info: SerializedInfo): MemberInfo {
+function deserializeInfo(readMetadata: MetadataReader): MemberInfo {
   return {
-    versionOfPath: info.versionOfPath
-      ? namedNode(info.versionOfPath)
-      : undefined,
-    timestampPath: info.timestampPath
-      ? namedNode(info.timestampPath)
-      : undefined,
+    versionOfPath: readNamedNode(
+      readMetadata(METADATA_PREDICATES.versionOfPath),
+      "versionOfPath",
+    ),
+    timestampPath: readNamedNode(
+      readMetadata(METADATA_PREDICATES.timestampPath),
+      "timestampPath",
+    ),
   };
 }
 
 function deserializeOrderValue(
-  value: SerializedOrderValue | undefined,
+  term: RDF.Term | undefined,
+  field: string,
 ): Member["order"] {
-  if (!value) return undefined;
+  const value = readLiteral(term, field);
+  if (value === undefined) return undefined;
 
-  switch (value.type) {
-    case "number":
-      return value.value;
-    case "date":
-      return new Date(value.value);
-    case "numeric":
-      return { type: "numeric", value: value.value };
-    case "string":
-    default:
-      return value.value;
+  if (value.datatype.equals(DATATYPES.numericOrderValue)) {
+    return { type: "numeric", value: value.value };
   }
+  if (value.datatype.equals(DATATYPES.dateTime)) {
+    return new Date(value.value);
+  }
+  if (
+    value.datatype.equals(DATATYPES.integer) ||
+    value.datatype.equals(DATATYPES.double)
+  ) {
+    return Number(value.value);
+  }
+
+  return value.value;
+}
+
+function readNamedNode(
+  term: RDF.Term | undefined,
+  field: string,
+): RDF.NamedNode | undefined {
+  if (term === undefined) return undefined;
+  if (term.termType !== "NamedNode") {
+    throw new Error(`Pending member metadata field ${field} is not an IRI`);
+  }
+
+  return term;
+}
+
+function readLiteral(
+  term: RDF.Term | undefined,
+  field: string,
+): RDF.Literal | undefined {
+  if (term === undefined) return undefined;
+  if (term.termType !== "Literal") {
+    throw new Error(`Pending member metadata field ${field} is not a literal`);
+  }
+
+  return term;
+}
+
+function readDate(term: RDF.Term | undefined, field: string): Date | undefined {
+  const value = readLiteral(term, field);
+  if (value === undefined) return undefined;
+
+  const date = new Date(value.value);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`Pending member metadata field ${field} is not a date`);
+  }
+
+  return date;
+}
+
+function readBoolean(
+  term: RDF.Term | undefined,
+  field: string,
+): boolean | undefined {
+  const value = readLiteral(term, field);
+  if (value === undefined) return undefined;
+  if (value.value !== "true" && value.value !== "false") {
+    throw new Error(`Pending member metadata field ${field} is not a boolean`);
+  }
+
+  return value.value === "true";
 }

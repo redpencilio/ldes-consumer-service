@@ -8,4 +8,6 @@ export const XSD = namespace("http://www.w3.org/2001/XMLSchema#");
 export const BLANK = namespace(BLANK_NODE_NAMESPACE);
 export const LDES = namespace("https://w3id.org/ldes#");
 export const EXT = namespace("http://mu.semte.ch/vocabularies/ext/");
-export const WAL = namespace("urn:ldes-consumer-service:pending:");
+export const WAL = namespace(
+  "http://services.semantic.works/ldes-consumer-service/pending#",
+);
