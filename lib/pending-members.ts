@@ -121,7 +121,7 @@ export class PendingMemberStore {
       this.sequenceWithinTimestamp = 0;
     }
 
-    const sequence = String(this.sequenceWithinTimestamp).padStart(6, "0");
+    const sequence = String(this.sequenceWithinTimestamp).padStart(3, "0");
     this.sequenceWithinTimestamp += 1;
     const idHash = createHash("sha256")
       .update(member.id.value)
