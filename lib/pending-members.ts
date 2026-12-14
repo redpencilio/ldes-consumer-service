@@ -44,7 +44,8 @@ type SerializedInfo = {
 
 export class PendingMemberStore {
   readonly dir: string;
-  private pendingSequence = 0;
+  private currentTimestamp = "";
+  private sequenceWithinTimestamp = 0;
 
   private constructor(dir: string) {
     this.dir = dir;
@@ -113,8 +114,15 @@ export class PendingMemberStore {
   }
 
   private createFileName(member: Member): string {
-    const timestamp = String(Date.now()).padStart(13, "0");
-    const sequence = String(this.pendingSequence++).padStart(6, "0");
+    const timestamp = new Date().toISOString().replace(/\D/g, "");
+
+    if (timestamp !== this.currentTimestamp) {
+      this.currentTimestamp = timestamp;
+      this.sequenceWithinTimestamp = 0;
+    }
+
+    const sequence = String(this.sequenceWithinTimestamp).padStart(6, "0");
+    this.sequenceWithinTimestamp += 1;
     const idHash = createHash("sha256")
       .update(member.id.value)
       .digest("hex")
