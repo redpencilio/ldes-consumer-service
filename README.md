@@ -6,9 +6,9 @@ You can learn more about LDES at https://semiceu.github.io/LinkedDataEventStream
 By default the service will start polling when the LDES feed has been consumed. You can disable this by setting the `RUN_ONCE` ENV var to `true`. Consumer state can be saved in a levelDB store under /data, make sure to enable this by setting `PERSIST_STATE` to true and mounting /data in a local volume if you want it to be persisted when recreating the container.
 
 > [!IMPORTANT]
-> Upgrading from v0.13.0? Read [MIGRATING_FROM_0.13.0.md](./MIGRATING_FROM_0.13.0.md) first. The
-> upgrade contains breaking changes: the consumer state (now a levelDB folder) cannot be migrated,
-> so the feed is re-ingested once.
+> Migrating to this service? See the migration guides:
+> - from `ldes-consumer-service` v0.13.0: [MIGRATING_FROM_0.13.0.md](./MIGRATING_FROM_0.13.0.md)
+> - from `lblod/ldes-client`: [MIGRATING_FROM_LBLOD_LDES_CLIENT.md](./MIGRATING_FROM_LBLOD_LDES_CLIENT.md)
 
 ## Integrating the consumer service in a semantic.works project
 
