@@ -1,6 +1,6 @@
 # LDES Consumer Service
 
-This service uses a consumer (based on  https://github.com/rdf-connect/ldes-client) to fetch new versions of resources (members) from an (time-based) LDES stream.
+This service uses a consumer (based on  https://github.com/KNowledgeOnWebScale/ldes-client) to fetch new versions of resources (members) from an (time-based) LDES stream.
 You can learn more about LDES at https://semiceu.github.io/LinkedDataEventStreams/.
 
 By default the service will start polling when the LDES feed has been consumed. You can disable this by setting the `RUN_ONCE` ENV var to `true`. Consumer state can be saved in a levelDB store under /data, make sure to enable this by setting `PERSIST_STATE` to true and mounting /data in a local volume if you want it to be persisted when recreating the container.
@@ -27,7 +27,7 @@ The service can be configured with the following environment variables:
 |----------------------|---------|-------------|
 | `INGEST_MODE` | `ALL` | How the LDES feed should be ingested. Valid options are `ALL` and `MATERIALIZE`. `ALL` will ingest all versioned members as-is and store them in the triplestore. `MATERIALIZE` will store the [materializations of the members](https://semiceu.github.io/LinkedDataEventStreams/#version-materializations). |
 | `REPLACE_VERSIONS` | `true` | Whether to remove old versions of a resource when adding a new version or not. Cannot be `false` when `INGEST_MODE` is `MATERIALIZE`. This setting is not used when configuring a custom member processor. |
-| `ORDERING_STRATEGY` | `ascending` | The strategy the ldes-client should use for fetching and emitting members. Possible values: `none`, `ascending`, `descending`. More info at https://github.com/rdf-connect/ldes-client?tab=readme-ov-file#fragment-fetcher |
+| `ORDERING_STRATEGY` | `ascending` | The strategy the ldes-client should use for fetching and emitting members. Possible values: `none`, `ascending`, `descending`. More info at https://github.com/KNowledgeOnWebScale/ldes-client |
 | `EMIT_LAST_VERSION_ONLY` | `false` | Whether the ldes-client only emits members which are the latest version of their underlying resource. Note that this overrides the `ORDERING_STRATEGY` to `descending`, as it will always start emitting members starting from the last (most recent) page of the provided LDES feed. This works best if your LDES feed has a seperate endpoint which returns the most recent page, as well as page relations pointing to the previous page. |
 | `PERSIST_STATE` | `false` | Whether to persist the state of the LDES client. The state is stored as a folder `/data/hostname($LDES_ENDPOINT_VIEW)-state`, make sure to mount the data folder to have access to store the state across container rebuilds! |
 | `LDES_ENDPOINT_VIEW` | N/A (required) | The view of the LDES endpoint that will be ingested. If not set, the service will not start. |
