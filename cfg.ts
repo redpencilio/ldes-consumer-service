@@ -72,9 +72,7 @@ export const SPARQL_AUTH_PASSWORD = env.get("SPARQL_AUTH_PASSWORD").asString();
 
 export const BLANK_NODE_NAMESPACE = env.get("BLANK_NODE_NAMESPACE").default("http://mu.semte.ch/blank#").asString();
 
-const RUN_ONCE_VAR = env.get("RUN_ONCE").default("false").asBool();
-const RUNONCE_VAR = env.get("RUNONCE").default("false").asBool();
-export const RUN_ONCE = RUN_ONCE_VAR || RUNONCE_VAR;
+export const RUN_ONCE = env.get("RUN_ONCE").default("false").asBool();
 
 export const MU_APPLICATION_GRAPH = env.get("MU_APPLICATION_GRAPH").required().asString(); // Provided by template
 export const MU_SPARQL_ENDPOINT = env.get("MU_SPARQL_ENDPOINT").required().asString(); // Provided by template

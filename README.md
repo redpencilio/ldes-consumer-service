@@ -65,14 +65,6 @@ The service can be configured with the following environment variables:
 | `JWT_TOKEN_SCOPE` | N/A | Required when JWT_USE_JWT_AUTH = true. The scope of the access token being requested. |
 | `JWT_CLIENT_ASSERTION_TYPE` | `urn:ietf:params:oauth:client-assertion-type:jwt-bearer` | The assertion type of the access token being requested. |
 
-> [!WARNING]
-> The following environment variables are **deprecated** and slated to be removed at a later time, but still supported:
-
-| Environment variable | Default | Description |
-|----------------------|---------|-------------|
-| `RUNONCE` | `false` | Set to true to run the consumer only once (e.g. when running the service as a Kubernetes CronJob). Replaced with `RUN_ONCE` environment variable. |
-
-
 > [!CAUTION]
 > The following environment variables are **no longer supported**:
 
