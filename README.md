@@ -101,11 +101,6 @@ has been inserted successfully. If the service crashes, is stopped, or loses
 power during an insert, the files of the unfinished batch remain and are retried
 on the next startup.
 
-This gives at-least-once delivery to the triplestore. Replays are idempotent:
-blank nodes are skolemized before the pending file is written, and inserts use
-set semantics. Because a batch may be replayed as a whole, all members in it can
-be re-inserted, and their deletes repeated.
-
 > [!IMPORTANT]
 > The pending directory lives under `/data`, so mount `/data` as a persistent
 > volume if you want recovery to survive container recreation.
