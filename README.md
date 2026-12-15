@@ -9,7 +9,7 @@ By default the service will start polling when the LDES feed has been consumed. 
 
 Add the following snipped to your docker-compose.yml to include the consumer service:
 
-```
+```yml
 consumer:
   image: redpencil/ldes-consumer
   volumes:
@@ -18,7 +18,6 @@ consumer:
 
 
 ## Configuration
-
 
 ### Environment variables
 
