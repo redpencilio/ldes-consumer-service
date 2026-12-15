@@ -60,6 +60,13 @@ export const ENABLE_SPARQL_BATCHING = SPARQL_BATCH_SIZE > 0;
 
 export const SPARQL_QUERY_DELAY_MS = env.get("SPARQL_QUERY_DELAY_MS").default(100).asIntPositive();
 
+export const MEMBER_BATCH_SIZE = env.get("MEMBER_BATCH_SIZE").default(1).asIntPositive();
+if (MEMBER_BATCH_SIZE < 1) {
+  throw new Error("MEMBER_BATCH_SIZE should be at least 1");
+}
+export const MEMBER_BATCH_DELAY_MS = env.get("MEMBER_BATCH_DELAY_MS").default(0).asIntPositive();
+export const MEMBER_BATCH_TIMEOUT_MS = env.get("MEMBER_BATCH_TIMEOUT_MS").default(1000).asIntPositive();
+
 export const SPARQL_AUTH_USER = env.get("SPARQL_AUTH_USER").asString();
 export const SPARQL_AUTH_PASSWORD = env.get("SPARQL_AUTH_PASSWORD").asString();
 
@@ -87,6 +94,10 @@ export function logConfig () {
     LDES_REQUESTS_PER_MINUTE,
     LDES_INFO_REQUEST_TIMEOUT,
     SPARQL_BATCH_SIZE,
+    SPARQL_QUERY_DELAY_MS,
+    MEMBER_BATCH_SIZE,
+    MEMBER_BATCH_DELAY_MS,
+    MEMBER_BATCH_TIMEOUT_MS,
     SPARQL_AUTH_USER,
     SPARQL_AUTH_PASSWORD,
     BLANK_NODE_NAMESPACE,

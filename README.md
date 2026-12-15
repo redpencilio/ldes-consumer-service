@@ -42,6 +42,9 @@ The service can be configured with the following environment variables:
 | `SPARQL_ENDPOINT_HEADER_<key>` | N/A | A header key-value combination which should be send as part of the headers to the SPARQL endpoint. |
 | `SPARQL_BATCH_SIZE` | `0` (disabled) | The amount of triples sent per query, used to work around triplestore query-length limitations. Value must be a non-negative integer. If set to 0, no batching will be applied. |
 | `SPARQL_QUERY_DELAY_MS` | `100` | Amount of milliseconds to wait after sending a sparql query to the database. |
+| `MEMBER_BATCH_SIZE` | `1` | The amount of members passed to `processMembers` at once. Value must be a positive integer. |
+| `MEMBER_BATCH_DELAY_MS` | `0` | Amount of milliseconds to wait between processing two member batches. |
+| `MEMBER_BATCH_TIMEOUT_MS` | `1000` | Amount of milliseconds to wait for a batch to fill before processing the members received so far. Prevents a partial batch from waiting indefinitely on a polling feed. Set to `0` to only flush a partial batch when the stream ends. |
 | `SPARQL_AUTH_USER` | N/A | Optional value to provide a username to be used in a digest auth to be sent to the SPARQL endpoint. |
 | `SPARQL_AUTH_PASSWORD` | N/A | Optional value to provide a password to be used in a digest auth to be sent to the SPARQL endpoint. |
 | `BLANK_NODE_NAMESPACE` | `http://mu.semte.ch/blank#` | namespace to use for skolemizing blank nodes. |
@@ -92,14 +95,16 @@ prefix, followed by a sequence number, a hash of the member id, and a random
 UUID.
 
 On startup, the service first replays all pending files in filename order and
-only then starts consuming the LDES stream. A pending file is removed after the
-member has been inserted successfully. If the service crashes, is stopped, or
-loses power during an insert, the file remains and is retried on the next
-startup.
+only then starts consuming the LDES stream. Pending files are processed in
+batches of `MEMBER_BATCH_SIZE`. A pending file is removed after its whole batch
+has been inserted successfully. If the service crashes, is stopped, or loses
+power during an insert, the files of the unfinished batch remain and are retried
+on the next startup.
 
 This gives at-least-once delivery to the triplestore. Replays are idempotent:
 blank nodes are skolemized before the pending file is written, and inserts use
-set semantics.
+set semantics. Because a batch may be replayed as a whole, all members in it can
+be re-inserted, and their deletes repeated.
 
 > [!IMPORTANT]
 > The pending directory lives under `/data`, so mount `/data` as a persistent
@@ -111,20 +116,22 @@ offending `.nq` file manually to unblock the service.
 
 ### Custom member processing
 
-Aside from using the default member processor, you can also provide a custom `processMember` function.
+Aside from using the default member processor, you can also provide a custom `processMembers` function.
 This can be useful if you want to process/enrich (certain) members in a more fine-tuned way.
 
-To provide a custom `processMember` function, you'll need to mount your own `config` directory to override the built-in one.
+To provide a custom `processMembers` function, you'll need to mount your own `config` directory to override the built-in one (`config/process-members.ts`).
 
-The `processMember` function has the following signature:
+The `processMembers` function has the following signature:
 ```ts
-async function processMember(
-  member: Member,
+async function processMembers(
+  members: Member[],
   info: { versionOfPath?: Term; timestampPath?: Term },
 ): Promise<unknown>
 ```
 
-The write-ahead recovery system calls `processMember` again for pending members
-on startup, so your implementation must be idempotent. Blank nodes are already
-skolemized before `processMember` is called, so the quads in `member` do not
-contain blank nodes.
+The amount of members passed at once is controlled by `MEMBER_BATCH_SIZE`. A batch
+can be smaller than that when `MEMBER_BATCH_TIMEOUT_MS` elapses or when the stream
+ends. The write-ahead recovery system calls `processMembers` again for pending
+members on startup, so your implementation must be idempotent. Blank nodes are
+already skolemized before `processMembers` is called, so the quads in `members`
+do not contain blank nodes.
