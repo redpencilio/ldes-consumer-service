@@ -65,17 +65,6 @@ The service can be configured with the following environment variables:
 | `JWT_TOKEN_SCOPE` | N/A | Required when JWT_USE_JWT_AUTH = true. The scope of the access token being requested. |
 | `JWT_CLIENT_ASSERTION_TYPE` | `urn:ietf:params:oauth:client-assertion-type:jwt-bearer` | The assertion type of the access token being requested. |
 
-> [!CAUTION]
-> The following environment variables are **no longer supported**:
-
-| Environment variable | Reason | Description |
-|----------------------|--------|-------------|
-| `LDES_DEREFERENCE_MEMBERS` | The underlying library does not make dereferencing optional. | Whether to dereference members, because the collection pages do not contain all information. |
-| `LDES_STREAM` | The underlying library stores the LDES stream state in a file and we no longer store this info in the triplestore. | The uri which should be used as a subject to store the latest page and timestamp consumed in the database. |
-| `LDES_TIMESTAMP_PATH` | Materialization and versioning support is provided by the underlying library, which expects to find this information attached to the LDES feed. | The predicate to be used to find the timestamp of an object. |
-| `LDES_VERSION_OF_PATH` | Materialization and versioning support is provided by the underlying library, which expects to find this information attached to the LDES feed.| The predicate to be used to find the link to the non version object. |
-| `LDES_ENDPOINT_HEADER_<key>` | Newer versions of Node.js do not support environment variables with dashes in their name. Stuff like `LDES_ENDPOINT_HEADER_X-API-KEY` is no longer supported. | A header key-value combination which should be send as part of the headers to the LDES endpoint. E.g. `LDES_ENDPOINT_HEADER_X-API-KEY: <api_key>`. |
-
 ### Crash recovery (pending members)
 
 Before a member is inserted into the triplestore, the service writes it to a
