@@ -97,10 +97,6 @@ member has been inserted successfully. If the service crashes, is stopped, or
 loses power during an insert, the file remains and is retried on the next
 startup.
 
-This gives at-least-once delivery to the triplestore. Replays are idempotent:
-blank nodes are skolemized before the pending file is written, and inserts use
-set semantics.
-
 > [!IMPORTANT]
 > The pending directory lives under `/data`, so mount `/data` as a persistent
 > volume if you want recovery to survive container recreation.
