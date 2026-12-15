@@ -5,7 +5,7 @@ import { getLoggerFor } from "./logger.ts";
 
 // ldes-client doesn't expose the `Member` type directly...
 type Member =
-  // eslint-disable-next-line n/no-unsupported-features/node-builtins
+   
   ReturnType<Client["stream"]> extends ReadableStream<infer M> ? M : never;
 
 const logger = getLoggerFor("member-enricher");
