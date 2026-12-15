@@ -3,7 +3,7 @@
 This service uses a consumer (based on  https://github.com/rdf-connect/ldes-client) to fetch new versions of resources (members) from an (time-based) LDES stream.
 You can learn more about LDES at https://semiceu.github.io/LinkedDataEventStreams/.
 
-By default the service will start polling when the LDES feed has been consumed. You can disable this by setting the `RUN_ONCE` ENV var to `true`. Consumer state can be saved in a json file under /data, make sure to enable this by setting `PERSIST_STATE` to true and mounting /data in a local volume if you want it to be persisted when recreating the container.
+By default the service will start polling when the LDES feed has been consumed. You can disable this by setting the `RUN_ONCE` ENV var to `true`. Consumer state can be saved in a levelDB store under /data, make sure to enable this by setting `PERSIST_STATE` to true and mounting /data in a local volume if you want it to be persisted when recreating the container.
 
 ## Integrating the consumer service in a semantic.works project
 
