@@ -10,7 +10,7 @@
   "main": "app.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "release": "release-it",
+    "release": "node ./scripts/release/run.mts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc"
@@ -18,11 +18,15 @@
   "author": "redpencil <info@redpencil.io>",
   "license": "MIT",
   "devDependencies": {
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.2.0",
+    "@changesets/get-release-plan": "^5.0.3",
     "@eslint/js": "^9.39.1",
     "@eslint/json": "^0.14.0",
     "@rdfjs/types": "^1.1.0",
     "@tsconfig/node20": "^20.1.8",
     "@types/cron": "^2.0.0",
+    "@types/git-url-parse": "^16.0.0",
     "@types/n3": "^1.10.4",
     "@types/node": "^20.19.35",
     "@types/rdfjs__namespace": "^2.0.10",
@@ -30,13 +34,19 @@
     "eslint": "^9.39.1",
     "eslint-plugin-n": "^17.23.1",
     "eslint-plugin-promise": "^7.2.1",
+    "execa": "^10.2.1",
+    "git-url-parse": "^17.0.0",
     "globals": "^16.5.0",
     "mu-types": "github:rahien/mu-types",
+    "octokit": "^5.0.7",
     "rdf-js": "^4.0.2",
     "release-it": "^15.2.0",
     "release-it-lerna-changelog": "^5.0.0",
+    "remark-parse": "^11.0.0",
+    "remark-stringify": "^11.0.0",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.48.0"
+    "typescript-eslint": "^8.48.0",
+    "unified": "^11.0.5"
   },
   "dependencies": {
     "@rdfjs/namespace": "^1.1.0",
