@@ -30,25 +30,28 @@ export function toString (term: RDF.Term): string {
 }
 
 export function convertBlankNodes (quads: RDF.Quad[]) {
-  const blankNodesMap = new Map<RDF.Term, RDF.NamedNode>();
-  return quads.map((quad) => {
-    if (quad.subject.termType === "BlankNode") {
-      if (!blankNodesMap.has(quad.subject)) {
-        blankNodesMap.set(quad.subject, BLANK(uuidv4()));
-      }
+  const blankNodesMap = new Map<string, RDF.NamedNode>();
+
+  function skolemize<T extends RDF.Quad_Subject | RDF.Quad_Object> (
+    term: T
+  ): T | RDF.NamedNode {
+    if (term.termType !== "BlankNode") return term;
+
+    let replacement = blankNodesMap.get(term.value);
+    if (replacement === undefined) {
+      replacement = BLANK(uuidv4());
+      blankNodesMap.set(term.value, replacement);
     }
-    if (quad.object.termType === "BlankNode") {
-      if (!blankNodesMap.has(quad.object)) {
-        blankNodesMap.set(quad.object, BLANK(uuidv4()));
-      }
-    }
-    if (quad.subject.termType === "BlankNode" || quad.object.termType === "BlankNode") {
-      const newSubject = blankNodesMap.get(quad.subject) || quad.subject;
-      const newObject = blankNodesMap.get(quad.object) || quad.object;
-      return DataFactory.quad(newSubject, quad.predicate, newObject, quad.graph);
-    } else {
-      return quad;
-    }
-  });
+    return replacement;
+  }
+
+  return quads.map((quad) =>
+    DataFactory.quad(
+      skolemize(quad.subject),
+      quad.predicate,
+      skolemize(quad.object),
+      quad.graph
+    )
+  );
 }
 
