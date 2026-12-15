@@ -2,17 +2,38 @@ import winston, { format, Logger } from "winston";
 
 const PROCESSOR_NAME = "ldes-consumer-service";
 
-const consoleTransport = new winston.transports.Console();
+const LEVELS = Object.keys(winston.config.npm.levels);
 
-if (typeof process !== "undefined") {
-    consoleTransport.level =
-        process.env.LOG_LEVEL ||
-        process.env.NODE_ENV === "development" ? "debug" : "info"
-        // (process.env.DEBUG?.includes(PROCESSOR_NAME) ||
-        // process.env.DEBUG === "*"
-        //     ? "debug"
-        //     : "info");
+/**
+ * Resolve the minimum log level from `LOG_LEVEL`, falling back to `debug` in
+ * development and `info` otherwise.
+ *
+ * An unknown level is reported and then ignored, so a typo cannot silently
+ * disable all logging (winston drops every message when the level is not in
+ * its level set).
+ */
+function resolveLogLevel(): string {
+    const fallback = process.env.NODE_ENV === "development" ? "debug" : "info";
+    const configured = process.env.LOG_LEVEL?.trim().toLowerCase();
+
+    if (!configured) {
+        return fallback;
+    }
+
+    if (LEVELS.includes(configured)) {
+        return configured;
+    }
+
+    console.warn(
+        `Ignoring invalid LOG_LEVEL "${process.env.LOG_LEVEL}", ` +
+        `expected one of: ${LEVELS.join(", ")}. Falling back to "${fallback}".`,
+    );
+    return fallback;
 }
+
+const logLevel = resolveLogLevel();
+
+const consoleTransport = new winston.transports.Console({ level: logLevel });
 
 const classLoggers = new WeakMap<Constructor, Logger>();
 const stringLoggers = new Map<string, Logger>();
@@ -40,6 +61,7 @@ export function getLoggerFor(loggable: string | Instance): Logger {
 
 function createLogger(label: string): Logger {
     return winston.createLogger({
+        level: logLevel,
         format: format.combine(
             format.label({ label }),
             format.colorize(),
