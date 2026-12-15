@@ -53,6 +53,7 @@ The service can be configured with the following environment variables:
 | `MU_SPARQL_ENDPOINT` | `http://database:8890/sparql` | SPARQL endpoint to connect to. |
 | `USE_SUDO_QUERIES` | `true` | Whether or not to pass the `mu-auth-sudo` header when querying the SPARQL endpoint. |
 | `LOG_SPARQL_ALL` | `false` | Log executed SPARQL queries |
+| `LOG_LEVEL` | `info` (`debug` when `NODE_ENV` is `development`) | Minimum log level for the service's own logs as well as the logs emitted by `ldes-client`. One of `error`, `warn`, `info`, `http`, `verbose`, `debug`, `silly`. |
 | `DEBUG_AUTH_HEADERS` | `false` | Debugging of [mu-authorization](https://github.com/mu-semtech/mu-authorization) access-control related headers |
 | `JWT_USE_JWT_AUTH` | `false` | Whether to use a JWT based access token authentication flow when fetching the feed. |
 | `JWT_CLIENT_ID` | N/A | Required when JWT_USE_JWT_AUTH = true. The client ID coresponding to the JWK used. |
