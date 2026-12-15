@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
+  "baseBranch": "master",
+  "access": "restricted",
+  "format": "auto",
+  "changelog": ["@changesets/changelog-github", {"repo": "redpencilio/ldes-consumer-service"}],
+  "commit": false,
+  "ignore": [],
+  "fixed": [],
+  "linked": []
+}
