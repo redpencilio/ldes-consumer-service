@@ -11,7 +11,6 @@ export async function processMembers(
   members: Member[],
   info: MemberInfo,
 ) {
-  console.log('Process members');
   if (!REPLACE_VERSIONS) {
     // Nothing is deleted, so every member can simply be inserted at once.
     await executeInsertQuery(members.flatMap((member) => member.quads));
