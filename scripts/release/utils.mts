@@ -70,16 +70,16 @@ export async function determinePackagesToRelease(changesetTagOutput: string) {
   const packagesToRelease: { pkg: Package; tagName: string }[] = [];
   const { packages, tool } = await getPackages(process.cwd());
   if (tool.type !== "root") {
-    let newTagRegex = /New tag:\s+(@[^/]+\/[^@]+|[^/]+)@([^\s]+)/;
-    let packagesByName = new Map(packages.map((x) => [x.packageJson.name, x]));
+    const newTagRegex = /New tag:\s+(@[^/]+\/[^@]+|[^/]+)@([^\s]+)/;
+    const packagesByName = new Map(packages.map((x) => [x.packageJson.name, x]));
 
-    for (let line of changesetTagOutput.split("\n")) {
-      let match = line.match(newTagRegex);
+    for (const line of changesetTagOutput.split("\n")) {
+      const match = line.match(newTagRegex);
       if (match === null) {
         continue;
       }
-      let pkgName = match[1];
-      let pkg = packagesByName.get(pkgName);
+      const pkgName = match[1];
+      const pkg = packagesByName.get(pkgName);
       if (pkg === undefined) {
         throw new Error(`Package "${pkgName}" not found.`);
       }
@@ -92,10 +92,10 @@ export async function determinePackagesToRelease(changesetTagOutput: string) {
     if (packages.length === 0) {
       throw new Error(`No package found.` + "This is probably a bug.");
     }
-    let pkg = packages[0];
-    let newTagRegex = /New tag:/;
-    for (let line of changesetTagOutput.split("\n")) {
-      let match = line.match(newTagRegex);
+    const pkg = packages[0];
+    const newTagRegex = /New tag:/;
+    for (const line of changesetTagOutput.split("\n")) {
+      const match = line.match(newTagRegex);
 
       if (match) {
         packagesToRelease.push({
@@ -117,11 +117,11 @@ export const BumpLevels = {
 } as const;
 
 export function getChangelogEntry(changelog: string, version: string) {
-  let ast = unified().use(remarkParse).parse(changelog);
+  const ast = unified().use(remarkParse).parse(changelog);
 
   let highestLevel: number = BumpLevels.dep;
 
-  let nodes = ast.children as Array<any>;
+  const nodes = ast.children;
   let headingStartInfo:
     | {
         index: number;
@@ -131,12 +131,12 @@ export function getChangelogEntry(changelog: string, version: string) {
   let endIndex: number | undefined;
 
   for (let i = 0; i < nodes.length; i++) {
-    let node = nodes[i];
+    const node = nodes[i];
     if (node.type === "heading") {
-      let stringified = mdastToString(node);
-      let match = stringified.toLowerCase().match(/(major|minor|patch)/);
+      const stringified = mdastToString(node);
+      const match = stringified.toLowerCase().match(/(major|minor|patch)/);
       if (match !== null) {
-        let level = BumpLevels[match[0] as "major" | "minor" | "patch"];
+        const level = BumpLevels[match[0] as "major" | "minor" | "patch"];
         highestLevel = Math.max(level, highestLevel);
       }
       if (headingStartInfo === undefined && stringified === version) {
@@ -194,11 +194,11 @@ export async function createRelease(
   octokit: Octokit,
   { pkg, tagName }: { pkg: Package; tagName: string }
 ) {
-  let changelogFileName = path.join(pkg.dir, "CHANGELOG.md");
+  const changelogFileName = path.join(pkg.dir, "CHANGELOG.md");
 
-  let changelog = await fs.readFile(changelogFileName, "utf8");
+  const changelog = await fs.readFile(changelogFileName, "utf8");
 
-  let changelogEntry = getChangelogEntry(changelog, pkg.packageJson.version);
+  const changelogEntry = getChangelogEntry(changelog, pkg.packageJson.version);
   if (!changelogEntry) {
     // we can find a changelog but not the entry for this version
     // if this is true, something has probably gone wrong

@@ -23,6 +23,7 @@
     "@changesets/get-release-plan": "^5.0.3",
     "@eslint/js": "^9.39.1",
     "@eslint/json": "^0.14.0",
+    "@manypkg/get-packages": "^3.1.0",
     "@rdfjs/types": "^1.1.0",
     "@tsconfig/node20": "^20.1.8",
     "@types/cron": "^2.0.0",
@@ -37,6 +38,7 @@
     "execa": "^10.2.1",
     "git-url-parse": "^17.0.0",
     "globals": "^16.5.0",
+    "mdast-util-to-string": "^4.0.0",
     "mu-types": "github:rahien/mu-types",
     "octokit": "^5.0.7",
     "rdf-js": "^4.0.2",
@@ -58,6 +60,9 @@
     "rdf-stores": "^2.2.0",
     "string-replace-transform-stream": "^1.0.1",
     "winston": "^3.18.3"
+  },
+  "engines": {
+        "node": ">=26.0.0"
   },
   "devEngines": {
     "runtime": {

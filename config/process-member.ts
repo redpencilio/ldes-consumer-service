@@ -9,7 +9,7 @@ const { namedNode, quad, variable } = DataFactory;
 
 // ldes-client doesn't expose the `Member` type directly...
 type Member =
-  // eslint-disable-next-line n/no-unsupported-features/node-builtins
+   
   ReturnType<Client["stream"]> extends ReadableStream<infer M> ? M : never;
 
 export async function processMember(
