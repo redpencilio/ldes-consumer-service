@@ -2,7 +2,7 @@
 
 Guide to upgrade `ldes-consumer-service` from **v0.13.0** to the current version.
 
-The upgrade contains many **breaking changes**. Most importantly, the consumer
+The upgrade contains many breaking changes. Most importantly, the consumer
 state cannot be migrated: every deployment will need to re-ingest its feed once.
 
 ## Upgrade checklist
@@ -22,14 +22,13 @@ state cannot be migrated: every deployment will need to re-ingest its feed once.
 
 ### Deprecated variables removed
 
-`LDES_VERSION_OF_PATH` and `LDES_TIMESTAMP_PATH` are **no longer read**. The `ldes-client` now
+`LDES_VERSION_OF_PATH` and `LDES_TIMESTAMP_PATH` are no longer read. The `ldes-client` now
 takes `versionOfPath` and `timestampPath` from the LDES feed description
 (`https://w3id.org/ldes#versionOfPath` and `https://w3id.org/ldes#timestampPath`).
 
-If the feed does not declare both paths, the service **exits with an error** at startup.
+If the feed does not declare both paths, the service exits with an error at startup.
 
-`RUNONCE` is also gone. Only `RUN_ONCE` is read now, so a deployment that relied on `RUNONCE: true`
-will silently start polling after the upgrade.
+`RUNONCE` is also gone. Only `RUN_ONCE` is read now.
 
 ### State file becomes a levelDB folder (`ldes-client` 0.6.2)
 
@@ -40,17 +39,17 @@ will silently start polling after the upgrade.
 |---------|---------|
 | `/data/<host>-state.json` (file) | `/data/<host>-state/` (folder) |
 
-There is **no migration path** from the JSON file to the levelDB store. On the first start the
+There is no migration path from the JSON file to the levelDB store. On the first start the
 service finds no state and starts from the beginning of the feed.
 
 Other changes that come with `ldes-client` 0.6.2:
 
 - Experimental LDES 2.0 support.
 - better recovery from dropped TCP connections and interrupted page transfers.
-- A member only counts as emitted once your code **read** it from the stream, so stopping the
+- A member only counts as emitted once your code read it from the stream, so stopping the
   service no longer loses the buffered members and does not emit them twice.
 - The client saves its state while it runs and on shutdown instead of only on `beforeExit`, so a
-  hard kill (SIGKILL, OOM, power loss) loses much less progress.
+  hard kill loses much less progress.
 
 ### `REPLACE_VERSIONS` behaves differently
 
@@ -59,34 +58,32 @@ suppressed older versions in the stream and triggered the delete-then-insert.
 
 Now the two concerns are separate:
 
-- `REPLACE_VERSIONS` (default `true`) only controls **deleting** older data in the default member
+- `REPLACE_VERSIONS` (default `true`) only controls deleting older data in the default member
   processor: for every affected resource, all its quads (or, in `ALL` mode, all quads of every
   version linked through `versionOfPath`) are deleted before the batch is inserted.
-- `EMIT_LAST_VERSION_ONLY` (default `false`) controls whether the client only **emits** the latest
+- `EMIT_LAST_VERSION_ONLY` (default `false`) controls whether the client only emits the latest
   version of each resource.
 
 Practical consequences:
 
 - If you relied on `REPLACE_VERSIONS=true` to also skip old versions, set
   `EMIT_LAST_VERSION_ONLY=true` as well.
-- `REPLACE_VERSIONS=false` is **invalid** when `INGEST_MODE=MATERIALIZE`; the service refuses to
+- `REPLACE_VERSIONS=false` is invalid when `INGEST_MODE=MATERIALIZE`; the service refuses to
   start. Materializing without replacing versions is no longer supported.
-- With replacements enabled, a batch only keeps the **last** member per resource: older versions in
+- With replacements enabled, a batch only keeps the last member per resource: older versions in
   the same batch are not inserted at all, because the last version's delete already supersedes
   them. This makes `MEMBER_BATCH_SIZE > 1` safe.
 - `REPLACE_VERSIONS` is not used at all when you provide a custom `processMembers` function.
 
 ### non-sudo queries
 
-- **Sudo now requires `ALLOW_MU_AUTH_SUDO=true`** in the environment.
-- With `USE_SUDO_QUERIES=false` the queries are sent without `mu-auth-sudo`, and
-  `MU_APPLICATION_GRAPH` is **ignored**.
+With `USE_SUDO_QUERIES=false` the queries are sent without `mu-auth-sudo`, and `MU_APPLICATION_GRAPH` is ignored
 
 ### Ordering strategy
 
 `ldes-client` 0.6.2 accepts an emission ordering as second argument to `replicateLDES`. It is
 configured with `ORDERING_STRATEGY` (`none`, `ascending`, `descending`) and defaults to
-**`ascending`**, whereas v0.13.0 used the client default (unordered).
+`ascending`, whereas v0.13.0 used the client default (unordered).
 
 - `ascending` is the safe choice for versioned feeds consumed with `REPLACE_VERSIONS=true`: the
   newest version of a resource arrives last, so it is the one that survives.
@@ -114,15 +111,9 @@ The default `MEMBER_BATCH_SIZE` of `1` preserves the old one-member-at-a-time be
 it reduces the number of SPARQL round trips considerably, because the default processor inserts a
 whole batch in a single `INSERT DATA` query.
 
-The default processor (`config/process-members.ts`) now:
-
-1. inserts the entire batch at once when `REPLACE_VERSIONS=false`;
-2. otherwise deletes all affected resources in a **single** `VALUES`-based query, then inserts the
-   last version of each resource in the batch.
-
 ### Custom `processMembers`
 
-`processMember` (singular) is **no longer supported**. To customise ingestion, mount your own
+`processMember` (singular) is no longer supported. To customise ingestion, mount your own
 `config/process-members.ts` exporting `processMembers`:
 
 ```ts
