@@ -5,6 +5,11 @@ You can learn more about LDES at https://semiceu.github.io/LinkedDataEventStream
 
 By default the service will start polling when the LDES feed has been consumed. You can disable this by setting the `RUN_ONCE` ENV var to `true`. Consumer state can be saved in a levelDB store under /data, make sure to enable this by setting `PERSIST_STATE` to true and mounting /data in a local volume if you want it to be persisted when recreating the container.
 
+> [!IMPORTANT]
+> Migrating to this service? See the migration guides:
+> - from `ldes-consumer-service` v0.13.0: [MIGRATING_FROM_0.13.0.md](./MIGRATING_FROM_0.13.0.md)
+> - from `lblod/ldes-client`: [MIGRATING_FROM_LBLOD_LDES_CLIENT.md](./MIGRATING_FROM_LBLOD_LDES_CLIENT.md)
+
 ## Integrating the consumer service in a semantic.works project
 
 Add the following snipped to your docker-compose.yml to include the consumer service:
@@ -50,7 +55,7 @@ The service can be configured with the following environment variables:
 | `RUN_ONCE` | `false` | Set to true to run the consumer only once, this disables polling. (useful when running the service as a Kubernetes CronJob).
 | `MU_APPLICATION_GRAPH` | See [semantic.works default graph](https://github.com/mu-semtech/mu-javascript-template/blob/d3281b8dff24502919a75147f7737b83d4dd724f/Dockerfile#L8) | The graph where the data should be ingested. Note: this parameter is only used if `USE_SUDO_QUERIES` is `true` |
 | `MU_SPARQL_ENDPOINT` | `http://database:8890/sparql` | SPARQL endpoint to connect to. |
-| `USE_SUDO_QUERIES` | `true` | Whether or not to pass the `mu-auth-sudo` header when querying the SPARQL endpoint. |
+| `USE_SUDO_QUERIES` | `true` | Whether or not to pass the `mu-auth-sudo` header when querying the SPARQL endpoint. Requires `ALLOW_MU_AUTH_SUDO=true` (provided by the `mu-javascript-template`) when enabled. |
 | `LOG_SPARQL_ALL` | `false` | Log executed SPARQL queries |
 | `LOG_LEVEL` | `info` (`debug` when `NODE_ENV` is `development`) | Minimum log level for the service's own logs as well as the logs emitted by `ldes-client`. One of `error`, `warn`, `info`, `http`, `verbose`, `debug`, `silly`. |
 | `DEBUG_AUTH_HEADERS` | `false` | Debugging of [mu-authorization](https://github.com/mu-semtech/mu-authorization) access-control related headers |
