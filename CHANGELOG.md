@@ -1,4 +1,49 @@
 
+## 1.0.0-beta.0
+
+### Major Changes
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Update `ldes-client` dependency to version [0.6.2](https://github.com/KNowledgeOnWebScale/ldes-client/releases/tag/v0.6.2):
+  
+  State is now persisted as a levelDB store, instead of a JSON file. This improves both performance and memory usage of the consumer. There is, however, no migration path from the JSON file to the levelDB store, so consumers will need to re-ingest their feed.
+  
+  Other improvements included in the update to version 0.6.2:
+  - Update to n3 version 2
+  - Experimental support for LDES 2.0 feeds
+  - Improved recovering from dropped TCP connections
+  - Improved recovery of LDES members upon error/crash.
+
+- [#68](https://github.com/redpencilio/ldes-consumer-service/pull/68) [`61fbdd3`](https://github.com/redpencilio/ldes-consumer-service/commit/61fbdd35a85e48fff591d6ccff64b91c7746ca70) Thanks [@elpoelma](https://github.com/elpoelma)! - Add support for batch processing members.
+  Note: the `processMember` function is no longer supported.
+  Use `processMembers` instead (which receives an array of member objects).
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Drop support for the `LDES_VERSION_OF_PATH` and `LDES_TIMESTAMP_PATH`. The ldes-client infers these values from your configured ldes feed.
+
+- [#69](https://github.com/redpencilio/ldes-consumer-service/pull/69) [`1994873`](https://github.com/redpencilio/ldes-consumer-service/commit/199487395db7ed78efe6eaa9df9e50c89a59f7e6) Thanks [@elpoelma](https://github.com/elpoelma)! - Drop support for `RUNONCE`, use `RUN_ONCE` instead
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Adjust behaviour of `REPLACE_VERSIONS`. `REPLACE_VERSIONS` cannot be `false` when `INGEST_MODE` is `MATERIALIZE`
+
+### Minor Changes
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Add support for providing custom `processMembers` function in mounted config file
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Update to node version 26
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Add support for disabling the use of SUDO queries.
+  Usage of SUDO queries can be controlled through the `USE_SUDO_QUERIES` setting. (Default: `true`)
+
+- [#67](https://github.com/redpencilio/ldes-consumer-service/pull/67) [`c8ed578`](https://github.com/redpencilio/ldes-consumer-service/commit/c8ed57819962605dd564ed07be0c452335aaf841) Thanks [@elpoelma](https://github.com/elpoelma)! - Add write-ahead recovery system which persists pending members to `.nq` files under `/data/<ldes-host>-pending/` folder
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Add `ORDERING_STRATEGY` setting: the strategy the ldes-client should use for fetching and emitting members. Possible values: `none`, `ascending`, `descending`. (Default: `ascending`)
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Introduce `SPARQL_QUERY_DELAY_MS` setting: amount of milliseconds to wait after sending a sparql query to the database. (Default: `100`)
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Add `EMIT_LAST_VERSION_ONLY` setting: whether the ldes-client only emits members which are the latest version of their underlying resource. Note that this overrides the `ORDERING_STRATEGY` to `descending`, as it will always start emitting members starting from the last (most recent) page of the provided LDES feed. (Default: `false`)
+
+### Patch Changes
+
+- [`24f5830`](https://github.com/redpencilio/ldes-consumer-service/commit/24f5830d68fa5db04765abc3489fd7e89f66d469) Thanks [@elpoelma](https://github.com/elpoelma)! - Fix: resolve `LOG_LEVEL` correctly
+
 ## 0.13.0 (2026-10-01)
 
 #### 🚀 Enhancement
