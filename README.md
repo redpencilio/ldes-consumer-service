@@ -1,15 +1,15 @@
 # LDES Consumer Service
 
-This service uses a consumer (based on  https://github.com/rdf-connect/ldes-client) to fetch new versions of resources (members) from an (time-based) LDES stream.
+This service uses a consumer (based on  https://github.com/KNowledgeOnWebScale/ldes-client) to fetch new versions of resources (members) from an (time-based) LDES stream.
 You can learn more about LDES at https://semiceu.github.io/LinkedDataEventStreams/.
 
-By default the service will start polling when the LDES feed has been consumed. You can disable this by setting the `RUN_ONCE` ENV var to `true`. Consumer state can be saved in a json file under /data, make sure to enable this by setting `PERSIST_STATE` to true and mounting /data in a local volume if you want it to be persisted when recreating the container.
+By default the service will start polling when the LDES feed has been consumed. You can disable this by setting the `RUN_ONCE` ENV var to `true`. Consumer state can be saved in a levelDB store under /data, make sure to enable this by setting `PERSIST_STATE` to true and mounting /data in a local volume if you want it to be persisted when recreating the container.
 
 ## Integrating the consumer service in a semantic.works project
 
 Add the following snipped to your docker-compose.yml to include the consumer service:
 
-```
+```yml
 consumer:
   image: redpencil/ldes-consumer
   volumes:
@@ -19,7 +19,6 @@ consumer:
 
 ## Configuration
 
-
 ### Environment variables
 
 The service can be configured with the following environment variables:
@@ -28,7 +27,7 @@ The service can be configured with the following environment variables:
 |----------------------|---------|-------------|
 | `INGEST_MODE` | `ALL` | How the LDES feed should be ingested. Valid options are `ALL` and `MATERIALIZE`. `ALL` will ingest all versioned members as-is and store them in the triplestore. `MATERIALIZE` will store the [materializations of the members](https://semiceu.github.io/LinkedDataEventStreams/#version-materializations). |
 | `REPLACE_VERSIONS` | `true` | Whether to remove old versions of a resource when adding a new version or not. Cannot be `false` when `INGEST_MODE` is `MATERIALIZE`. This setting is not used when configuring a custom member processor. |
-| `ORDERING_STRATEGY` | `ascending` | The strategy the ldes-client should use for fetching and emitting members. Possible values: `none`, `ascending`, `descending`. More info at https://github.com/rdf-connect/ldes-client?tab=readme-ov-file#fragment-fetcher |
+| `ORDERING_STRATEGY` | `ascending` | The strategy the ldes-client should use for fetching and emitting members. Possible values: `none`, `ascending`, `descending`. More info at https://github.com/KNowledgeOnWebScale/ldes-client |
 | `EMIT_LAST_VERSION_ONLY` | `false` | Whether the ldes-client only emits members which are the latest version of their underlying resource. Note that this overrides the `ORDERING_STRATEGY` to `descending`, as it will always start emitting members starting from the last (most recent) page of the provided LDES feed. This works best if your LDES feed has a seperate endpoint which returns the most recent page, as well as page relations pointing to the previous page. |
 | `PERSIST_STATE` | `false` | Whether to persist the state of the LDES client. The state is stored as a folder `/data/hostname($LDES_ENDPOINT_VIEW)-state`, make sure to mount the data folder to have access to store the state across container rebuilds! |
 | `LDES_ENDPOINT_VIEW` | N/A (required) | The view of the LDES endpoint that will be ingested. If not set, the service will not start. |
@@ -64,25 +63,6 @@ The service can be configured with the following environment variables:
 | `JWT_TOKEN_REQUEST_EXPIRY` | `10minutes` | The expiry of the signed JWT used to request the access token. Note: this is not the same as the expiry of the token itself. |
 | `JWT_TOKEN_SCOPE` | N/A | Required when JWT_USE_JWT_AUTH = true. The scope of the access token being requested. |
 | `JWT_CLIENT_ASSERTION_TYPE` | `urn:ietf:params:oauth:client-assertion-type:jwt-bearer` | The assertion type of the access token being requested. |
-
-> [!WARNING]
-> The following environment variables are **deprecated** and slated to be removed at a later time, but still supported:
-
-| Environment variable | Default | Description |
-|----------------------|---------|-------------|
-| `RUNONCE` | `false` | Set to true to run the consumer only once (e.g. when running the service as a Kubernetes CronJob). Replaced with `RUN_ONCE` environment variable. |
-
-
-> [!CAUTION]
-> The following environment variables are **no longer supported**:
-
-| Environment variable | Reason | Description |
-|----------------------|--------|-------------|
-| `LDES_DEREFERENCE_MEMBERS` | The underlying library does not make dereferencing optional. | Whether to dereference members, because the collection pages do not contain all information. |
-| `LDES_STREAM` | The underlying library stores the LDES stream state in a file and we no longer store this info in the triplestore. | The uri which should be used as a subject to store the latest page and timestamp consumed in the database. |
-| `LDES_TIMESTAMP_PATH` | Materialization and versioning support is provided by the underlying library, which expects to find this information attached to the LDES feed. | The predicate to be used to find the timestamp of an object. |
-| `LDES_VERSION_OF_PATH` | Materialization and versioning support is provided by the underlying library, which expects to find this information attached to the LDES feed.| The predicate to be used to find the link to the non version object. |
-| `LDES_ENDPOINT_HEADER_<key>` | Newer versions of Node.js do not support environment variables with dashes in their name. Stuff like `LDES_ENDPOINT_HEADER_X-API-KEY` is no longer supported. | A header key-value combination which should be send as part of the headers to the LDES endpoint. E.g. `LDES_ENDPOINT_HEADER_X-API-KEY: <api_key>`. |
 
 ### Crash recovery (pending members)
 
