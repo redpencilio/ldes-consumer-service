@@ -3,13 +3,13 @@
 Guide to replace the old [`lblod/ldes-client`](https://github.com/lblod/ldes-client) service with
 this `ldes-consumer-service`.
 
-These are two different services, not two versions of one: there is no shared configuration, no
-shared state and no shared extension API. Expect to rewrite your deployment configuration and,
+These are two different services: there is no shared configuration, no
+shared state and no shared page processing API. Expect to rewrite your deployment configuration and,
 if you customised it, your `processPage` logic.
 
 ## Upgrade checklist
 
-- [ ] Set `LDES_ENDPOINT_VIEW` to the LDES **view** URL (not the first page URL).
+- [ ] Set `LDES_ENDPOINT_VIEW` to the LDES view URL (not the first page URL).
 - [ ] Set `MU_APPLICATION_GRAPH` to the old `TARGET_GRAPH` value.
 - [ ] Set `ALLOW_MU_AUTH_SUDO=true` if you keep sudo queries (default).
 - [ ] Mount `/data` as a persistent volume and enable `PERSIST_STATE=true`.
@@ -24,7 +24,7 @@ if you customised it, your `processPage` logic.
 
 | `lblod/ldes-client` | `ldes-consumer-service` | Notes |
 |---------------------|-------------------------|-------|
-| `FIRST_PAGE` | `LDES_ENDPOINT_VIEW` | Must be the LDES **view**. |
+| `FIRST_PAGE` | `LDES_ENDPOINT_VIEW` | Must be the LDES view. |
 | `LDES_BASE` | `LDES_ENDPOINT_VIEW` | The client reads the feed description from the view. |
 | `TARGET_GRAPH` | `MU_APPLICATION_GRAPH` | Default changes from `http://mu.semte.ch/graphs/public` to the template default (`http://mu.semte.ch/application`). Only used with `USE_SUDO_QUERIES=true`. |
 | `EXTRA_HEADERS` | `LDES_ENDPOINT_HEADERS` | Same JSON object format. |
@@ -47,7 +47,7 @@ if you customised it, your `processPage` logic.
 ### One feed per service instance
 
 The old service consumed multiple feeds from one container using `config/config.ts`. The new
-service consumes **one** `LDES_ENDPOINT_VIEW` per instance. Run one container per feed.
+service consumes one `LDES_ENDPOINT_VIEW` per instance. Run one container per feed.
 
 ### Graph and sudo behaviour
 
@@ -65,7 +65,7 @@ JSON `ext:LDESState` literal. The new
 service uses the `ldes-client` levelDB state under `/data/<host>-state/` and a pending-member
 write-ahead log under `/data/<host>-pending/`.
 
-There is **no migration path** from the old state to the new one. On first start the new service
+There is no migration path from the old state to the new one. On first start the new service
 re-ingests the feed from the beginning.
 
 Clean up after the old service:
@@ -101,7 +101,7 @@ The new service has two modes (`INGEST_MODE`):
   remain in the graph.
 - `MATERIALIZE`: stores the version materialization (subject rewritten to the resource IRI, version
   link removed), which most closely matches the old default behaviour. Note that the timestamp
-  predicate is not filtered out.
+  predicate is not filtered out by default.
 
 Also note:
 
