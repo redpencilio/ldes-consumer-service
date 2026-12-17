@@ -52,6 +52,40 @@ export function constructDeleteQuery(quads: RDF.Quad[]) {
   return sparqlQuery;
 }
 
+/**
+ * Deletes every quad whose subject is one of the given resources.
+ *
+ * When `versionOfPath` is provided, a resource is treated as a base resource
+ * and the subjects are looked up through `<subject> <versionOfPath> ?resource`
+ * instead of matching the resource directly.
+ */
+export function constructDeleteResourcesQuery(
+  resources: RDF.Term[],
+  versionOfPath?: RDF.Term,
+) {
+  if (resources.length === 0) {
+    throw new Error(
+      "constructDeleteResourcesQuery requires at least one resource",
+    );
+  }
+
+  const values = `VALUES ?resource { ${resources.map(toString).join(" ")} }`;
+
+  if (versionOfPath === undefined) {
+    return `DELETE { ${wrapInGraphIfRequired("?resource ?p ?o")} }
+    WHERE {
+        ${wrapInGraphIfRequired(`${values}\n        ?resource ?p ?o .`)}
+    }`;
+  }
+
+  return `DELETE { ${wrapInGraphIfRequired("?s ?p ?o")} }
+    WHERE {
+        ${wrapInGraphIfRequired(
+          `?s ${toString(versionOfPath)} ?resource .\n        ${values}\n        ?s ?p ?o .`,
+        )}
+    }`;
+}
+
 export function constructSelectQuery(
   variables: RDF.Variable[],
   quads: RDF.Quad[],
@@ -133,4 +167,19 @@ export async function executeDeleteInsertQuery(
 ) {
   await executeDeleteQuery(quadsToDelete);
   await executeInsertQuery(quadsToInsert);
+}
+
+/**
+ * Deletes the quads of every given resource in a single update.
+ *
+ * See `constructDeleteResourcesQuery` for the `versionOfPath` semantics.
+ */
+export async function executeDeleteResourcesQuery(
+  resources: RDF.Term[],
+  versionOfPath?: RDF.Term,
+) {
+  if (resources.length === 0) return;
+
+  await update(constructDeleteResourcesQuery(resources, versionOfPath));
+  await sleep(SPARQL_QUERY_DELAY_MS);
 }

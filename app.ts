@@ -17,15 +17,23 @@ import {
   logConfig,
   ORDERING_STRATEGY,
   EMIT_LAST_VERSION_ONLY,
+  MEMBER_BATCH_SIZE,
+  MEMBER_BATCH_DELAY_MS,
+  MEMBER_BATCH_TIMEOUT_MS,
 } from "./cfg.ts";
 import { waitForDatabase } from "./lib/database-helpers.ts";
 import { enrichMember } from "./lib/member-enricher.ts";
-import { processMember } from "./config/process-member.ts";
+import { processMembers } from "./config/process-members.ts";
+import { batchAsync } from "./lib/batching.ts";
 import { customFetch } from "./lib/fetch/custom-fetch.ts";
 import { getLoggerFor } from "./lib/logger.ts";
 import { PendingMemberStore } from "./lib/pending-members.ts";
 import { convertBlankNodes } from "./lib/utils/rdf.ts";
+import { sleep } from "./lib/utils/general.ts";
+import type { Member, MemberInfo } from "./lib/types.ts";
 import { beforeExit } from "mu";
+
+type PreparedMember = { member: Member; pendingFile: string };
 
 let ldesClient: Client | undefined;
 
@@ -64,7 +72,10 @@ async function main() {
   try {
     pendingStore = await PendingMemberStore.create(pendingDir);
     logger.info(`Pending member directory: ${pendingDir}`);
-    await pendingStore.drain(processMember);
+    await pendingStore.drain(processMembers, {
+      batchSize: MEMBER_BATCH_SIZE,
+      delayMs: MEMBER_BATCH_DELAY_MS,
+    });
   } catch (e) {
     logger.error("Failed to initialize or process pending members");
     logger.error(e);
@@ -143,34 +154,57 @@ async function main() {
       );
     }
 
-    for await (const member of ldesStream) {
-      const enriched = enrichMember(member, versionOfPath, timestampPath);
-      // Skolemize before writing the WAL so replays use the same blank-node IRIs.
-      enriched.quads = convertBlankNodes(enriched.quads);
+    const info: MemberInfo = { versionOfPath, timestampPath };
 
-      let pendingFile: string;
+    const prepareMembers = async function* (): AsyncGenerator<PreparedMember> {
+      for await (const member of ldesStream) {
+        const enriched = enrichMember(member, versionOfPath, timestampPath);
+        // Skolemize before writing the WAL so replays use the same blank-node IRIs.
+        enriched.quads = convertBlankNodes(enriched.quads);
+
+        let pendingFile: string;
+        try {
+          pendingFile = await pendingStore.write(enriched, info);
+        } catch (e) {
+          logger.error(
+            `Failed to write pending member ${enriched.id.value} to disk`,
+          );
+          throw e;
+        }
+
+        yield { member: enriched, pendingFile };
+      }
+    };
+
+    let processedBatches = 0;
+    for await (const batch of batchAsync(
+      prepareMembers(),
+      MEMBER_BATCH_SIZE,
+      MEMBER_BATCH_TIMEOUT_MS,
+    )) {
+      if (processedBatches > 0 && MEMBER_BATCH_DELAY_MS > 0) {
+        await sleep(MEMBER_BATCH_DELAY_MS);
+      }
+      processedBatches += 1;
+
       try {
-        pendingFile = await pendingStore.write(enriched, {
-          versionOfPath,
-          timestampPath,
-        });
+        await processMembers(
+          batch.map((entry) => entry.member),
+          info,
+        );
       } catch (e) {
+        const fileList = batch
+          .map((entry) => entry.pendingFile)
+          .join(", ");
         logger.error(
-          `Failed to write pending member ${enriched.id.value} to disk`,
+          `Failed to process batch of ${batch.length} member(s); pending files kept at ${fileList}`,
         );
         throw e;
       }
 
-      try {
-        await processMember(enriched, { versionOfPath, timestampPath });
-      } catch (e) {
-        logger.error(
-          `Failed to process member ${enriched.id.value}; pending file kept at ${pendingFile}`,
-        );
-        throw e;
+      for (const entry of batch) {
+        await pendingStore.remove(entry.pendingFile);
       }
-
-      await pendingStore.remove(pendingFile);
     }
 
     logger.info("Finished processing stream");

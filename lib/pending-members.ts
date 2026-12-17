@@ -6,6 +6,7 @@ import { DataFactory, Parser, Writer } from "n3";
 
 import { WAL, XSD } from "./namespaces.ts";
 import { getLoggerFor } from "./logger.ts";
+import { sleep } from "./utils/general.ts";
 import type { Member, MemberInfo } from "./types.ts";
 
 const { literal, namedNode, quad } = DataFactory;
@@ -39,9 +40,20 @@ const DATATYPES = {
 } as const;
 
 export type PendingMemberProcessor = (
-  member: Member,
+  members: Member[],
   info: MemberInfo,
 ) => Promise<unknown>;
+
+export type DrainOptions = {
+  batchSize?: number;
+  delayMs?: number;
+};
+
+type PendingBatchEntry = {
+  filePath: string;
+  member: Member;
+  info: MemberInfo;
+};
 
 type MetadataReader = (predicate: RDF.NamedNode) => RDF.Term | undefined;
 
@@ -90,7 +102,12 @@ export class PendingMemberStore {
     return readPendingMember(filePath);
   }
 
-  async drain(processor: PendingMemberProcessor): Promise<void> {
+  async drain(
+    processor: PendingMemberProcessor,
+    options: DrainOptions = {},
+  ): Promise<void> {
+    const batchSize = Math.max(1, Math.floor(options.batchSize ?? 1));
+    const delayMs = options.delayMs ?? 0;
     const files = await this.list();
     if (files.length === 0) {
       logger.info("No pending members to process");
@@ -98,22 +115,63 @@ export class PendingMemberStore {
     }
 
     logger.info(
-      `Found ${files.length} pending member file(s), processing in order`,
+      `Found ${files.length} pending member file(s), processing in batches of ${batchSize}`,
     );
+
+    let processedBatches = 0;
+    let batch: PendingBatchEntry[] = [];
+
+    const flush = async () => {
+      if (batch.length === 0) return;
+
+      if (processedBatches > 0 && delayMs > 0) {
+        await sleep(delayMs);
+      }
+      processedBatches += 1;
+
+      await this.processBatch(processor, batch);
+      batch = [];
+    };
 
     for (const filePath of files) {
       const { member, info } = await this.read(filePath);
-      logger.info(
-        `Processing pending member ${member.id.value} from ${path.basename(filePath)}`,
-      );
 
-      await processor(member, info);
-      await this.remove(filePath);
+      batch.push({ filePath, member, info });
 
-      logger.info(`Processed pending member file ${path.basename(filePath)}`);
+      if (batch.length >= batchSize) {
+        await flush();
+      }
     }
 
+    await flush();
+
     logger.info("Finished processing pending members");
+  }
+
+  private async processBatch(
+    processor: PendingMemberProcessor,
+    batch: PendingBatchEntry[],
+  ): Promise<void> {
+    const members = batch.map((entry) => entry.member);
+
+    // All pending files in a directory belong to the same LDES endpoint, so
+    // they share the same feed metadata. The first entry's info is therefore
+    // representative for the whole batch.
+    const info = batch[0].info;
+
+    logger.info(
+      `Processing pending batch of ${members.length} member(s) from ${path.basename(batch[0].filePath)}`,
+    );
+
+    await processor(members, info);
+
+    for (const entry of batch) {
+      await this.remove(entry.filePath);
+    }
+
+    logger.info(
+      `Processed pending batch of ${members.length} member(s)`,
+    );
   }
 
   private createFileName(member: Member): string {
