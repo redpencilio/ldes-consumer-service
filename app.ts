@@ -23,6 +23,8 @@ import { enrichMember } from "./lib/member-enricher.ts";
 import { processMember } from "./config/process-member.ts";
 import { customFetch } from "./lib/fetch/custom-fetch.ts";
 import { getLoggerFor } from "./lib/logger.ts";
+import { PendingMemberStore } from "./lib/pending-members.ts";
+import { convertBlankNodes } from "./lib/utils/rdf.ts";
 import { beforeExit } from "mu";
 
 let ldesClient: Client | undefined;
@@ -46,12 +48,27 @@ waitForDatabase(() => {
 });
 
 async function main() {
+  const logger = getLoggerFor("main");
+
   let statePath;
+  let pendingDir;
   try {
     const url = new URL(LDES_ENDPOINT_VIEW);
     statePath = `/data/${url.host}-state/`;
+    pendingDir = `/data/${url.host}-pending/`;
   } catch (_e) {
     throw new Error("Provided endpoint couldn't be parsed as URL, double check your settings.");
+  }
+
+  let pendingStore: PendingMemberStore;
+  try {
+    pendingStore = await PendingMemberStore.create(pendingDir);
+    logger.info(`Pending member directory: ${pendingDir}`);
+    await pendingStore.drain(processMember);
+  } catch (e) {
+    logger.error("Failed to initialize or process pending members");
+    logger.error(e);
+    process.exit(1);
   }
 
   let shapeFile: string | undefined;
@@ -108,7 +125,6 @@ async function main() {
     });
   };
 
-  const logger = getLoggerFor("main");
   logger.info("Starting stream...");
   const ldesStream = ldesClient.stream({ highWaterMark: 10 });
   try {
@@ -128,10 +144,33 @@ async function main() {
     }
 
     for await (const member of ldesStream) {
-      await processMember(
-        enrichMember(member, versionOfPath, timestampPath),
-        { versionOfPath, timestampPath },
-      );
+      const enriched = enrichMember(member, versionOfPath, timestampPath);
+      // Skolemize before writing the WAL so replays use the same blank-node IRIs.
+      enriched.quads = convertBlankNodes(enriched.quads);
+
+      let pendingFile: string;
+      try {
+        pendingFile = await pendingStore.write(enriched, {
+          versionOfPath,
+          timestampPath,
+        });
+      } catch (e) {
+        logger.error(
+          `Failed to write pending member ${enriched.id.value} to disk`,
+        );
+        throw e;
+      }
+
+      try {
+        await processMember(enriched, { versionOfPath, timestampPath });
+      } catch (e) {
+        logger.error(
+          `Failed to process member ${enriched.id.value}; pending file kept at ${pendingFile}`,
+        );
+        throw e;
+      }
+
+      await pendingStore.remove(pendingFile);
     }
 
     logger.info("Finished processing stream");

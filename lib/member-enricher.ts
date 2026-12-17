@@ -1,12 +1,7 @@
-import type { Client } from "ldes-client";
 import type { Term } from "@rdfjs/types";
 import { RdfStore } from "rdf-stores";
 import { getLoggerFor } from "./logger.ts";
-
-// ldes-client doesn't expose the `Member` type directly...
-type Member =
-   
-  ReturnType<Client["stream"]> extends ReadableStream<infer M> ? M : never;
+import type { Member } from "./types.ts";
 
 const logger = getLoggerFor("member-enricher");
 

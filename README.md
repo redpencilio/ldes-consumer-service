@@ -81,6 +81,31 @@ The service can be configured with the following environment variables:
 | `LDES_VERSION_OF_PATH` | Materialization and versioning support is provided by the underlying library, which expects to find this information attached to the LDES feed.| The predicate to be used to find the link to the non version object. |
 | `LDES_ENDPOINT_HEADER_<key>` | Newer versions of Node.js do not support environment variables with dashes in their name. Stuff like `LDES_ENDPOINT_HEADER_X-API-KEY` is no longer supported. | A header key-value combination which should be send as part of the headers to the LDES endpoint. E.g. `LDES_ENDPOINT_HEADER_X-API-KEY: <api_key>`. |
 
+### Crash recovery (pending members)
+
+Before a member is inserted into the triplestore, the service writes it to a
+pending file under `/data/<ldes-host>-pending/`, where `<ldes-host>` is the
+host of `LDES_ENDPOINT_VIEW`. The file contains the member's quads in N-Quads
+format plus a small metadata block: a few triples in a reserved named graph
+(`http://services.semantic.works/ldes-consumer-service/pending#metadata`)
+describing the member and the feed paths. Files are named with a timestamp
+prefix, followed by a sequence number, a hash of the member id, and a random
+UUID.
+
+On startup, the service first replays all pending files in filename order and
+only then starts consuming the LDES stream. A pending file is removed after the
+member has been inserted successfully. If the service crashes, is stopped, or
+loses power during an insert, the file remains and is retried on the next
+startup.
+
+> [!IMPORTANT]
+> The pending directory lives under `/data`, so mount `/data` as a persistent
+> volume if you want recovery to survive container recreation.
+
+If a pending member keeps failing (for example because the data is invalid),
+the service exits and retries it on the next startup. Fix or remove the
+offending `.nq` file manually to unblock the service.
+
 ### Custom member processing
 
 Aside from using the default member processor, you can also provide a custom `processMember` function.
@@ -95,3 +120,8 @@ async function processMember(
   info: { versionOfPath?: Term; timestampPath?: Term },
 ): Promise<unknown>
 ```
+
+The write-ahead recovery system calls `processMember` again for pending members
+on startup, so your implementation must be idempotent. Blank nodes are already
+skolemized before `processMember` is called, so the quads in `member` do not
+contain blank nodes.

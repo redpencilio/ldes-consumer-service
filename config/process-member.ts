@@ -1,20 +1,14 @@
-import type { Client } from "ldes-client";
 import { DataFactory } from "n3";
-import { convertBlankNodes } from "../lib/utils/rdf.ts";
 // eslint-disable-next-line n/no-missing-import
-import { Quad, Term } from "@rdfjs/types";
+import { Quad } from "@rdfjs/types";
 import { INGEST_MODE, REPLACE_VERSIONS } from "../cfg.ts";
 import { executeDeleteInsertQuery } from "../lib/sparql-queries.ts";
+import type { Member, MemberInfo } from "../lib/types.ts";
 const { namedNode, quad, variable } = DataFactory;
-
-// ldes-client doesn't expose the `Member` type directly...
-type Member =
-   
-  ReturnType<Client["stream"]> extends ReadableStream<infer M> ? M : never;
 
 export async function processMember(
   member: Member,
-  info: { versionOfPath?: Term; timestampPath?: Term },
+  info: MemberInfo,
 ) {
   let baseResourceUri;
   if (member.isVersionOf) {
@@ -25,7 +19,6 @@ export async function processMember(
     );
   }
 
-  member.quads = convertBlankNodes(member.quads);
   const quadsToAdd: Quad[] = member.quads;
   const quadsToRemove: Quad[] = [];
   if (REPLACE_VERSIONS) {
